@@ -97,6 +97,12 @@ test('resolveCell: kind=formula -- [Source.Field] reads a raw field, bypassing i
   assert.equal(App.resolveCell(from, { a: '1', 'ERP.price': '99' }, parsed), '100');
 });
 
+test('resolveCell: kind=formula -- an unrecognized [Bracket] path is missing, not a leaked Object.prototype member', () => {
+  const from = { kind: 'formula', inputs: [], formula: '[toString]' };
+  const parsed = Formula.parse(from.formula, App.lettersForInputs(from.inputs));
+  assert.equal(App.resolveCell(from, {}, parsed), undefined);
+});
+
 test('resolveCell: kind=formula -- a parse error -> undefined, not an exception', () => {
   const from = { kind: 'formula', inputs: [{ column: 'a' }], formula: 'A +' };
   const parsed = Formula.parse(from.formula, App.lettersForInputs(from.inputs));
