@@ -58,6 +58,114 @@ test('parseBool: the default true/false tokens', () => {
   assert.equal(App.parseBool('nope').ok, false);
 });
 
+// --- #2: decimal_in (parsing) vs decimal_out (display) are independent -----------------
+
+test('parseNum: decimal_in is unaffected by decimal_out -- that is the whole point of the split', () => {
+  assert.deepEqual(App.parseNum('123.45', { decimal_in: 'auto' }), { ok: true, value: 123.45 });
+});
+
+test('typeCell: decimal_out formats the already-parsed number without touching the key', () => {
+  const entity = { type: 'number', parse: { decimal_out: ',' } };
+  const tc = App.typeCell('123.45', entity);
+  assert.equal(tc.display, '123,45');
+  assert.equal(tc.key, 123.45);   // sort/aggregate key stays numeric, not reformatted text
+});
+
+test('typeCell: decimal_out unset -- display unchanged (default stays ".")', () => {
+  const entity = { type: 'number', parse: {} };
+  assert.equal(App.typeCell('123.45', entity).display, '123.45');
+});
+
+// --- #9: parseNum rejects non-numeric text instead of fabricating a number -------------
+
+test('parseNum: rejects text with an embedded digit instead of fabricating a number', () => {
+  for (const s of ['ID-5', 'стр. 7', 'A1', 'v1.2.3', 'SKU 1,234', 'размер 42']) {
+    assert.equal(App.parseNum(s).ok, false, `expected ${JSON.stringify(s)} to be rejected`);
+  }
+});
+
+test('typeCell: a rejected number keeps the original text and marks the cell unparsed', () => {
+  const entity = { type: 'number', parse: {} };
+  const tc = App.typeCell('ID-5', entity);
+  assert.equal(tc.ok, false);
+  assert.equal(tc.display, 'ID-5');
+  assert.equal(tc.key, null);
+});
+
+// --- #16: parseNum sign handling + the Excel 1900 epoch off-by-one ---------------------
+
+test('parseNum: accounting-style parentheses mean negative', () => {
+  assert.deepEqual(App.parseNum('(1234.56)'), { ok: true, value: -1234.56 });
+});
+
+test('parseNum: a double negative ("(-5)") is ambiguous, not a double-negated positive', () => {
+  assert.equal(App.parseNum('(-5)').ok, false);
+});
+
+test('parseNum: non-ASCII minus-sign look-alikes are read as a sign, not stripped as noise', () => {
+  assert.deepEqual(App.parseNum('−5'), { ok: true, value: -5 });   // U+2212 MINUS SIGN
+  assert.deepEqual(App.parseNum('–5'), { ok: true, value: -5 });   // U+2013 EN DASH
+  assert.deepEqual(App.parseNum('－5'), { ok: true, value: -5 });   // U+FF0D FULLWIDTH HYPHEN-MINUS
+});
+
+test('parseNum: thousands grouping with a sign still works', () => {
+  assert.deepEqual(App.parseNum('(1 234,56)', { decimal_in: ',' }), { ok: true, value: -1234.56 });
+});
+
+test('parseDate: an Excel serial date before 1900-03-01 no longer lands one day early', () => {
+  assert.equal(App.formatDate(App.parseDate('1', 'excel').ms), '1900-01-01');
+  assert.equal(App.formatDate(App.parseDate('59', 'excel').ms), '1900-02-28');
+});
+
+test('parseDate: an Excel serial date from 1900-03-01 onward is unaffected', () => {
+  assert.equal(App.formatDate(App.parseDate('61', 'excel').ms), '1900-03-01');
+});
+
+// --- #10: auto D/M order is decided once per column, not per value ---------------------
+
+test('parseTypes: a column of consistently DD/MM dates resolves the same order on every row', () => {
+  const entities = [{ name: 'd', type: 'date', from: { kind: 'field', column: 'd' } }];
+  const raw = ['02/03/2024', '11/03/2024', '12/03/2024', '13/03/2024', '14/03/2024'];
+  const pt = App.parseTypes({ columns: ['d'], rows: raw.map(v => ({ d: v })) }, entities, ['d']);
+  // All five are the 2nd/11th/12th/13th/14th of March -- day varies, month (03) never does.
+  assert.deepEqual(pt.rows.map(r => r.d),
+    ['2024-03-02', '2024-03-11', '2024-03-12', '2024-03-13', '2024-03-14']);
+});
+
+test('parseTypes: no column-wide evidence either way falls back to the old per-value guess', () => {
+  const entities = [{ name: 'd', type: 'date', from: { kind: 'field', column: 'd' } }];
+  const raw = ['02/03/2024', '05/06/2024'];   // every part <= 12 -- genuinely ambiguous
+  const pt = App.parseTypes({ columns: ['d'], rows: raw.map(v => ({ d: v })) }, entities, ['d']);
+  assert.deepEqual(pt.rows.map(r => r.d), ['2024-02-03', '2024-05-06']);
+});
+
+test('parseTypes: an explicit date_in format skips the column scan entirely', () => {
+  const entities = [{ name: 'd', type: 'date', parse: { date_in: 'DD/MM/YYYY' }, from: { kind: 'field', column: 'd' } }];
+  const raw = ['02/03/2024', '05/06/2024'];
+  const pt = App.parseTypes({ columns: ['d'], rows: raw.map(v => ({ d: v })) }, entities, ['d']);
+  assert.deepEqual(pt.rows.map(r => r.d), ['2024-03-02', '2024-06-05']);
+});
+
+// --- #11: parseBool's false tokens, token overlap, multi-word tokens -------------------
+
+test('parseBool: false tokens are configurable (non-English column)', () => {
+  assert.equal(App.parseBool('да', 'да,истина', 'нет,ложь').value, true);
+  assert.equal(App.parseBool('нет', 'да,истина', 'нет,ложь').value, false);
+});
+
+test('parseBool: a token configured as both true and false is unresolvable, not "true wins"', () => {
+  assert.equal(App.parseBool('no', 'no,n').ok, false);
+});
+
+test('parseBool: multi-word tokens survive -- only commas split, not whitespace', () => {
+  assert.equal(App.parseBool('in stock', 'in stock,yes').value, true);
+});
+
+test('entityBoolOverlap: finds tokens shared between the true and false lists', () => {
+  assert.deepEqual(App.entityBoolOverlap('no,n', undefined), ['no', 'n']);
+  assert.deepEqual(App.entityBoolOverlap('yes', 'no'), []);
+});
+
 test('typeCell: a parse miss -> raw text, ok:false', () => {
   const t = App.typeCell('not a number', { type: 'number' });
   assert.equal(t.ok, false);

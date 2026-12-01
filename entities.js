@@ -37,14 +37,36 @@
 
   var _pad2 = function (n) { return (n < 10 ? '0' : '') + n; };
 
+  // Unicode minus-sign look-alikes that a spreadsheet or a paste can produce (U+2212 MINUS
+  // SIGN, U+2013 EN DASH, U+FF0D FULLWIDTH HYPHEN-MINUS) -- normalized to ASCII '-' up front,
+  // before the character-grammar check below, or they'd be rejected as junk instead of read
+  // as a sign.
+  var _MINUS_VARIANTS = /[−–－]/g;
+
   // "1 234,56" / "1,234.56" / "99.00" -> a number. The thousands separator is dropped; the
   // decimal separator is the last of . or , (or an explicit opts.decimal_in). This only
   // governs how raw text is READ -- how a parsed number is later shown is opts.decimal_out,
   // handled separately in _numStr (same in/out split as parseDate/formatDate's date_in/date_out).
+  //
+  // Rejects (rather than silently stripping) anything outside a legitimate numeric grammar --
+  // a stray letter means this isn't a number, not "a number plus noise to discard". Also
+  // reads two forms that aren't ASCII digits/sign/separators on their own: Excel's
+  // accounting-style "(1,234.56)" negative, and the unicode minus variants above.
   var parseNum = function (raw, opts) {
     if (raw == null) return { ok: false, value: null };
-    var s = String(raw).replace(/[\s  ]/g, '').replace(/[^0-9.,eE+-]/g, '');
+    var s = String(raw).trim();
+    if (s === '') return { ok: false, value: null };
+    s = s.replace(_MINUS_VARIANTS, '-');
+    var neg = false;
+    var pm = s.match(/^\((.*)\)$/);
+    if (pm) { neg = true; s = pm[1].trim(); }
+    s = s.replace(/\s+/g, '');   // thousands-separator whitespace, incl. NBSP (\s covers it)
     if (!/\d/.test(s)) return { ok: false, value: null };
+    if (/[^0-9.,eE+-]/.test(s)) return { ok: false, value: null };
+    if (neg) {
+      if (s.charAt(0) === '-') return { ok: false, value: null };   // "(-5)" -- ambiguous double sign
+      s = '-' + s;
+    }
     var dec = (opts && opts.decimal_in) || 'auto';
     var lc = s.lastIndexOf(','), ld = s.lastIndexOf('.');
     var sep = dec === ',' ? ',' : dec === '.' ? '.' : (lc > ld ? ',' : (ld > -1 ? '.' : ''));
@@ -68,18 +90,45 @@
     return { ok: true, ms: ms };
   };
 
-  // Excel/1900 serial date (days since 1899-12-30, with the historical "1900 is a leap
-  // year" bug). The constant 25569 = days from that epoch to 1970-01-01. The fractional
-  // part is a fraction of a day. Range 1..2958465 = 1900-01-01 .. 9999-12-31.
+  // Excel/1900 serial date (days since 1899-12-30). The constant 25569 = days from that
+  // epoch to 1970-01-01; the fractional part is a fraction of a day. Range 1..2958465 =
+  // 1900-01-01 .. 9999-12-31. This linear transform is only correct from serial 61
+  // (1900-03-01) onward: Excel's calendar wrongly treats 1900 as a leap year (serial 60 is
+  // a phantom "1900-02-29" that never existed), so every earlier serial needs one extra
+  // day to land on the date Excel itself shows.
   var _excelSerialToMs = function (n) {
     if (!isFinite(n) || n < 1 || n > 2958465) return null;
-    return Math.round((n - 25569) * 86400000);
+    return Math.round((n - 25569) * 86400000) + (n <= 60 ? 86400000 : 0);
+  };
+
+  // Decides D/M order for an ambiguous "auto" D/M/YYYY-shaped column ONCE, instead of letting
+  // parseDate guess it per value (the bug in #10: a column of consistently DD/MM-formatted
+  // dates got silently reinterpreted MM/DD on every row whose day happened to be <= 12).
+  // Scans every raw value for one where the slash-date's first or second number is
+  // unambiguously > 12 (can only be a day, never a month). Mixed evidence (some rows imply
+  // DD/MM, others MM/DD -- genuinely inconsistent data) or no evidence at all (every value
+  // has both parts <= 12) returns undefined, meaning parseDate falls back to its old
+  // per-value guess for that column -- there's no column-wide signal to go on either way.
+  var _slashDateOrder = function (rawValues) {
+    var sawDMY = false, sawMDY = false;
+    (rawValues || []).forEach(function (raw) {
+      if (raw == null) return;
+      var m = String(raw).trim().match(/^(\d{1,2})\/(\d{1,2})\/\d{4}/);
+      if (!m) return;
+      if (+m[1] > 12) sawDMY = true;
+      if (+m[2] > 12) sawMDY = true;
+    });
+    if (sawDMY && !sawMDY) return 'DMY';
+    if (sawMDY && !sawDMY) return 'MDY';
+    return undefined;
   };
 
   // fmt === 'auto' tries common forms (including a 5-7 digit Excel serial date); 'excel' /
   // 'serial' means only a serial date; otherwise a token pattern (YYYY MM DD HH mm ss with
-  // any separators). Everything in UTC -- deterministic.
-  var parseDate = function (raw, fmt) {
+  // any separators). Everything in UTC -- deterministic. slashOrder ('DMY'/'MDY'/undefined,
+  // from _slashDateOrder) overrides the per-value D/M guess for an ambiguous slash-date in
+  // "auto" mode -- parseTypes computes it once per column and passes it through.
+  var parseDate = function (raw, fmt, slashOrder) {
     if (raw == null) return { ok: false, ms: null };
     var s = String(raw).trim();
     if (s === '') return { ok: false, ms: null };
@@ -117,7 +166,8 @@
     m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
     if (m) {
       var a = +m[1], b = +m[2];
-      return _mkDate(m[3], a > 12 ? b : a, a > 12 ? a : b, m[4], m[5], m[6]);
+      var dayFirst = slashOrder === 'DMY' || (slashOrder !== 'MDY' && a > 12);
+      return _mkDate(m[3], dayFirst ? b : a, dayFirst ? a : b, m[4], m[5], m[6]);
     }
     var p = Date.parse(s);
     return isFinite(p) ? { ok: true, ms: p } : { ok: false, ms: null };
@@ -133,14 +183,33 @@
     return String(out || 'YYYY-MM-DD').replace(_DATE_TOKENS, function (t) { return map[t]; });
   };
 
-  var parseBool = function (raw, trueTokens) {
+  var DEFAULT_TRUE_TOKENS = 'true,1,yes,y,+';
+  var DEFAULT_FALSE_TOKENS = 'false,0,no,n,-';
+
+  // Comma-separated only (never whitespace) -- a token may itself contain spaces ("in
+  // stock"), so splitting on whitespace too would silently break multi-word tokens (#11).
+  var _splitTokens = function (s, dflt) {
+    return String(s || dflt).toLowerCase().split(',').map(function (t) { return t.trim(); }).filter(Boolean);
+  };
+
+  // Tokens configured in both the true and false lists -- surfaced as a UI warning
+  // (view-entities.js) rather than discovered silently via parseBool letting true win.
+  var entityBoolOverlap = function (trueTokens, falseTokens) {
+    var T = _splitTokens(trueTokens, DEFAULT_TRUE_TOKENS);
+    var F = _splitTokens(falseTokens, DEFAULT_FALSE_TOKENS);
+    return T.filter(function (t) { return F.indexOf(t) !== -1; });
+  };
+
+  var parseBool = function (raw, trueTokens, falseTokens) {
     if (raw == null) return { ok: false, value: null };
     var s = String(raw).trim().toLowerCase();
     if (s === '') return { ok: false, value: null };
-    var T = String(trueTokens || 'true,1,yes,y,+').toLowerCase().split(/[,\s]+/).filter(Boolean);
-    var F = ['false', '0', 'no', 'n', '-'];
-    if (T.indexOf(s) !== -1) return { ok: true, value: true };
-    if (F.indexOf(s) !== -1) return { ok: true, value: false };
+    var T = _splitTokens(trueTokens, DEFAULT_TRUE_TOKENS);
+    var F = _splitTokens(falseTokens, DEFAULT_FALSE_TOKENS);
+    var inT = T.indexOf(s) !== -1, inF = F.indexOf(s) !== -1;
+    if (inT && inF) return { ok: false, value: null };   // configured as both -- unresolvable
+    if (inT) return { ok: true, value: true };
+    if (inF) return { ok: true, value: false };
     return { ok: false, value: null };
   };
 
@@ -154,8 +223,9 @@
     return decimalOut === ',' ? s.replace('.', ',') : s;
   };
 
-  // A raw value -> {display, key, ok}; a parse miss -> ok:false, key:null, raw text
-  var typeCell = function (raw, entity) {
+  // A raw value -> {display, key, ok}; a parse miss -> ok:false, key:null, raw text.
+  // slashOrder is a date-only, column-level hint -- see _slashDateOrder/parseTypes.
+  var typeCell = function (raw, entity, slashOrder) {
     var t = (entity && entity.type) || 'text';
     if (raw == null) return { display: null, key: null, ok: true };
     var p = (entity && entity.parse) || {};
@@ -165,12 +235,12 @@
                    : { display: String(raw), key: null, ok: false };
     }
     if (t === 'date') {
-      var rd = parseDate(raw, p.date_in);
+      var rd = parseDate(raw, p.date_in, slashOrder);
       return rd.ok ? { display: formatDate(rd.ms, p.date_out || 'YYYY-MM-DD'), key: rd.ms, ok: true }
                    : { display: String(raw), key: null, ok: false };
     }
     if (t === 'bool') {
-      var rb = parseBool(raw, p['true']);
+      var rb = parseBool(raw, p['true'], p['false']);
       return rb.ok ? { display: rb.value ? 'true' : 'false', key: rb.value ? 1 : 0, ok: true }
                    : { display: String(raw), key: null, ok: false };
     }
@@ -298,13 +368,21 @@
     return { columns: names, rows: rows };
   };
 
-  // typing: row[name] -> display; row.__k[name] -> sort key; row.__u[name] -> a miss
+  // typing: row[name] -> display; row.__k[name] -> sort key; row.__u[name] -> a miss.
+  // slashOrders -- one _slashDateOrder scan per date entity left on "auto" (an explicit
+  // date_in format needs no column-wide guess), done once here rather than per row/per cell.
   var parseTypes = function (ds, entities, names) {
+    var slashOrders = entities.map(function (e, i) {
+      var p = e.parse || {};
+      if ((e.type || 'text') !== 'date' || (p.date_in && p.date_in !== 'auto')) return undefined;
+      var nm = names[i];
+      return _slashDateOrder(ds.rows.map(function (r) { return r[nm]; }));
+    });
     var rows = ds.rows.map(function (r) {
       var out = { __k: {}, __u: {} };
       entities.forEach(function (e, i) {
         var nm = names[i];
-        var tc = typeCell(r[nm], e);
+        var tc = typeCell(r[nm], e, slashOrders[i]);
         out[nm] = tc.display;
         out.__k[nm] = tc.key;
         if (!tc.ok) out.__u[nm] = true;
@@ -419,6 +497,7 @@
         if (p.date_in != null) out.parse.date_in = String(p.date_in);
         if (p.date_out != null) out.parse.date_out = String(p.date_out);
         if (p['true'] != null) out.parse['true'] = String(p['true']);
+        if (p['false'] != null) out.parse['false'] = String(p['false']);
         if (p.decimal_in != null) out.parse.decimal_in = String(p.decimal_in);
         if (p.decimal_out != null) out.parse.decimal_out = String(p.decimal_out);
       }
@@ -439,6 +518,7 @@
     MIN_COL_W: MIN_COL_W, colWidthPx: colWidthPx,
     ENTITY_TYPES: ENTITY_TYPES, ENTITY_KINDS: ENTITY_KINDS,
     parseNum: parseNum, parseDate: parseDate, formatDate: formatDate, parseBool: parseBool,
+    entityBoolOverlap: entityBoolOverlap,
     typeCell: typeCell, resolveCell: resolveCell, implicitEntities: implicitEntities,
     entityOutNames: entityOutNames, resolveEntities: resolveEntities, parseTypes: parseTypes,
     presetColumns: presetColumns, entityColumns: entityColumns, mergeEntity: mergeEntity,
