@@ -197,7 +197,8 @@
         + 'an Excel serial date (5-7 digits); "excel" means only a serial date; '
         + 'otherwise tokens YYYY MM DD HH mm ss with any separators',
       'entities.trueTokensLabel': 'true tokens (comma-separated)',
-      'entities.decimalSeparatorLabel': 'decimal separator',
+      'entities.decimalInputLabel': 'input separator',
+      'entities.decimalOutputLabel': 'output separator',
       'entities.columnNamePlaceholder': 'column name',
       'entities.addSourceFieldTitle': 'add "{column}" as-is',
       'entities.conditionsTitle': 'Conditions on fields',
@@ -426,7 +427,8 @@
         + 'числовую дату Excel (5-7 цифр); "excel" -- только числовую дату Excel; '
         + 'иначе -- токены YYYY MM DD HH mm ss с любыми разделителями',
       'entities.trueTokensLabel': 'токены "истина" (через запятую)',
-      'entities.decimalSeparatorLabel': 'десятичный разделитель',
+      'entities.decimalInputLabel': 'разделитель на входе',
+      'entities.decimalOutputLabel': 'разделитель на выходе',
       'entities.columnNamePlaceholder': 'имя столбца',
       'entities.addSourceFieldTitle': 'добавить «{column}» как есть',
       'entities.conditionsTitle': 'Условия по полям',

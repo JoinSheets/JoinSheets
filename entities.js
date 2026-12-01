@@ -38,12 +38,14 @@
   var _pad2 = function (n) { return (n < 10 ? '0' : '') + n; };
 
   // "1 234,56" / "1,234.56" / "99.00" -> a number. The thousands separator is dropped; the
-  // decimal separator is the last of . or , (or an explicit opts.decimal).
+  // decimal separator is the last of . or , (or an explicit opts.decimal_in). This only
+  // governs how raw text is READ -- how a parsed number is later shown is opts.decimal_out,
+  // handled separately in _numStr (same in/out split as parseDate/formatDate's date_in/date_out).
   var parseNum = function (raw, opts) {
     if (raw == null) return { ok: false, value: null };
     var s = String(raw).replace(/[\s  ]/g, '').replace(/[^0-9.,eE+-]/g, '');
     if (!/\d/.test(s)) return { ok: false, value: null };
-    var dec = (opts && opts.decimal) || 'auto';
+    var dec = (opts && opts.decimal_in) || 'auto';
     var lc = s.lastIndexOf(','), ld = s.lastIndexOf('.');
     var sep = dec === ',' ? ',' : dec === '.' ? '.' : (lc > ld ? ',' : (ld > -1 ? '.' : ''));
     var i = sep ? s.lastIndexOf(sep) : -1;
@@ -142,10 +144,14 @@
     return { ok: false, value: null };
   };
 
-  var _numStr = function (n) {
+  // decimalOut -- opts.decimal_out ('.' or ','), the character to show as the decimal point.
+  // Purely a display choice over an already-parsed number; defaults to '.' (unchanged
+  // behavior when unset).
+  var _numStr = function (n, decimalOut) {
     if (!isFinite(n)) return String(n);
-    return (Math.abs(n) >= 1e15 || (n !== 0 && Math.abs(n) < 1e-6))
+    var s = (Math.abs(n) >= 1e15 || (n !== 0 && Math.abs(n) < 1e-6))
       ? String(n) : String(Number(n.toPrecision(15)));
+    return decimalOut === ',' ? s.replace('.', ',') : s;
   };
 
   // A raw value -> {display, key, ok}; a parse miss -> ok:false, key:null, raw text
@@ -155,7 +161,7 @@
     var p = (entity && entity.parse) || {};
     if (t === 'number') {
       var rn = parseNum(raw, p);
-      return rn.ok ? { display: _numStr(rn.value), key: rn.value, ok: true }
+      return rn.ok ? { display: _numStr(rn.value, p.decimal_out), key: rn.value, ok: true }
                    : { display: String(raw), key: null, ok: false };
     }
     if (t === 'date') {
@@ -210,7 +216,7 @@
       var outFmt = (entity.parse && entity.parse.date_out) || 'YYYY-MM-DD';
       return formatDate(Number(result), outFmt);
     }
-    return _numStr(Number(result));
+    return _numStr(Number(result), entity.parse && entity.parse.decimal_out);
   };
 
   // Input letters in order (A, B, ..., Z, AA, ...) -- the same numbering as in the UI
@@ -413,7 +419,8 @@
         if (p.date_in != null) out.parse.date_in = String(p.date_in);
         if (p.date_out != null) out.parse.date_out = String(p.date_out);
         if (p['true'] != null) out.parse['true'] = String(p['true']);
-        if (p.decimal != null) out.parse.decimal = String(p.decimal);
+        if (p.decimal_in != null) out.parse.decimal_in = String(p.decimal_in);
+        if (p.decimal_out != null) out.parse.decimal_out = String(p.decimal_out);
       }
       var fm = e.format && typeof e.format === 'object' ? e.format : null;
       if (fm) {

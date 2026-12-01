@@ -168,10 +168,15 @@
               onchange: function (ev) { up({ parse: { 'true': ev.target.value } }); } })));
       } else if (e.type === 'number') {
         typeExtra = el('div', { class: 'entity-format' },
-          el('label', { class: 'field small' }, t('entities.decimalSeparatorLabel'),
-            el('select', { onchange: function (ev) { up({ parse: { decimal: ev.target.value } }); } },
+          el('label', { class: 'field small' }, t('entities.decimalInputLabel'),
+            el('select', { onchange: function (ev) { up({ parse: { decimal_in: ev.target.value } }); } },
               [['auto', 'numberDecimal.auto'], ['.', 'numberDecimal.period'], [',', 'numberDecimal.comma']].map(function (o) {
-                return el('option', { value: o[0], selected: o[0] === (pp.decimal || 'auto') }, t(o[1]));
+                return el('option', { value: o[0], selected: o[0] === (pp.decimal_in || 'auto') }, t(o[1]));
+              }))),
+          el('label', { class: 'field small' }, t('entities.decimalOutputLabel'),
+            el('select', { onchange: function (ev) { up({ parse: { decimal_out: ev.target.value } }); } },
+              [['.', 'numberDecimal.period'], [',', 'numberDecimal.comma']].map(function (o) {
+                return el('option', { value: o[0], selected: o[0] === (pp.decimal_out || '.') }, t(o[1]));
               }))));
       }
 
