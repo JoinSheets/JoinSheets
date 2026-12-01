@@ -77,6 +77,9 @@
       'formulaError.unknownVariable': 'unknown variable: {name}',
       'formulaError.unexpectedToken': 'unexpected token',
       'formulaError.trailingCharacters': 'trailing characters after the end of the expression',
+      'formulaError.unknownEscape': 'unknown escape sequence "{seq}"',
+      'formulaError.argCount': '{name} expects at least {min} argument(s)',
+      'formulaError.tooComplex': 'formula is too deeply nested or too long',
       'formulaError.atPosition': ' (position {pos})',
 
       'common.dash': '—',
@@ -303,6 +306,9 @@
       'formulaError.unknownVariable': 'неизвестная переменная: {name}',
       'formulaError.unexpectedToken': 'неожиданный токен',
       'formulaError.trailingCharacters': 'лишние символы после конца выражения',
+      'formulaError.unknownEscape': 'неизвестная escape-последовательность "{seq}"',
+      'formulaError.argCount': '{name} требует как минимум {min} аргумент(ов)',
+      'formulaError.tooComplex': 'формула слишком глубоко вложена или слишком длинная',
       'formulaError.atPosition': ' (позиция {pos})',
 
       'common.dash': '—',

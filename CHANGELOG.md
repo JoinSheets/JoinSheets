@@ -6,9 +6,70 @@ All notable changes to JoinSheets are documented here. Dates are release dates (
 
 ## Planned next
 
-Formula handling cleanup: fix known bugs in formula parsing/evaluation and in
-value-type coercion (numbers/dates/booleans). See
-[#1](https://github.com/JoinSheets/JoinSheets/issues/1).
+Two more releases queued after this one, on the same formula/type-coercion theme
+(split out from the original formula-cleanup plan once the full scope became
+clear):
+
+- **Typing bugfix**: known bugs in `entities.js`'s number/date/boolean parsing --
+  `parseNum` fabricating numbers out of arbitrary text, sign loss on
+  accounting-style negatives and non-ASCII minus signs, auto date parsing
+  silently mixing DD/MM and MM/DD within one column, and boolean parsing that
+  can't recognize non-English "false" tokens. See issues
+  [#2](https://github.com/JoinSheets/JoinSheets/issues/2),
+  [#9](https://github.com/JoinSheets/JoinSheets/issues/9),
+  [#10](https://github.com/JoinSheets/JoinSheets/issues/10),
+  [#11](https://github.com/JoinSheets/JoinSheets/issues/11),
+  [#16](https://github.com/JoinSheets/JoinSheets/issues/16).
+- **Typing features**: per-type display-format settings (date/number/boolean),
+  with comma as the new default decimal separator, and a configurable
+  thousands/grouping separator (default: a space). Depends on the typing
+  bugfix release above settling whether the decimal separator is a parsing or
+  a display concern. See issues
+  [#3](https://github.com/JoinSheets/JoinSheets/issues/3),
+  [#4](https://github.com/JoinSheets/JoinSheets/issues/4).
+
+## [0.4.0b1] - 2026-12-01
+
+### Fixed
+
+Eight formula-evaluation correctness bugs, all from the "Formulas bugfix"
+milestone -- see issues
+[#5](https://github.com/JoinSheets/JoinSheets/issues/5),
+[#6](https://github.com/JoinSheets/JoinSheets/issues/6),
+[#7](https://github.com/JoinSheets/JoinSheets/issues/7),
+[#8](https://github.com/JoinSheets/JoinSheets/issues/8),
+[#12](https://github.com/JoinSheets/JoinSheets/issues/12),
+[#13](https://github.com/JoinSheets/JoinSheets/issues/13),
+[#14](https://github.com/JoinSheets/JoinSheets/issues/14),
+[#15](https://github.com/JoinSheets/JoinSheets/issues/15) for the full
+analysis behind each one.
+
+- `IF(A, ...)`/the `?:` ternary now evaluate a bare, non-comparison condition
+  correctly -- a `"true"` value or a nonzero number takes the "then" branch,
+  instead of always silently falling through to "else".
+- Comparing against a missing value (`null`/`""`, not just `undefined`) now
+  always evaluates to `false`, instead of occasionally matching against the
+  literal text `"null"`.
+- A malformed number literal like `1.2.3` is now a clear parse error instead
+  of silently evaluating to the text `NaN`.
+- Arithmetic and `SUM`/`AVG` no longer silently produce the literal text
+  `Infinity`/`-Infinity` on overflow; `AVG` no longer overflows
+  mid-computation when the true average is representable.
+- `MIN`/`MAX` no longer crash on a large group of values, and a
+  pathologically deep or long formula now fails with a clear error instead
+  of crashing the Fields screen.
+- Number parsing inside formulas no longer reads a blank/whitespace-only
+  value as `0`, and no longer reads hex/binary/octal literals (`0x10`, etc.)
+  differently than the same text is read in a typed `number` column.
+- `[Source.Field]` references now ignore surrounding whitespace, and an
+  unrecognized reference is treated as missing rather than potentially
+  resolving to an internal JavaScript value.
+- String literals support a real set of escapes (`\n`, `\t`, `\\`, `\"`,
+  `\'`); any other backslash sequence is now a clear error instead of
+  silently losing the backslash.
+- Calling a function with the wrong number of arguments (e.g. `CONCAT()`) is
+  now a clear error for every function, the same way `IF()`'s argument count
+  was already checked.
 
 ## [0.3.0b1] - 2026-11-15
 
