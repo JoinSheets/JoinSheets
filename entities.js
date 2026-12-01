@@ -241,7 +241,11 @@
       (from.inputs || []).forEach(function (inp, i) { letters[names[i]] = jrow[inp.column]; });
       return Formula.evaluate(parsed.ast, {
         letters: letters,
-        lookupRaw: function (path) { return jrow[path]; }
+        // hasOwnProperty, not a bare jrow[path] -- an unrecognized [Bracket] path (a typo, or
+        // a column that was renamed/removed) must come back as undefined ("missing"), not as
+        // whatever jrow inherits from Object.prototype (jrow[path] alone would resolve
+        // "[toString]" to the real Function.prototype.toString, for example).
+        lookupRaw: function (path) { return Object.prototype.hasOwnProperty.call(jrow, path) ? jrow[path] : undefined; }
       });
     }
     return jrow[from.column];   // kind === 'field'
