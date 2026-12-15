@@ -6,27 +6,52 @@ All notable changes to JoinSheets are documented here. Dates are release dates (
 
 ## Planned next
 
-Two more releases queued after this one, on the same formula/type-coercion theme
-(split out from the original formula-cleanup plan once the full scope became
-clear):
-
-- **Typing bugfix**: known bugs in `entities.js`'s number/date/boolean parsing --
-  `parseNum` fabricating numbers out of arbitrary text, sign loss on
-  accounting-style negatives and non-ASCII minus signs, auto date parsing
-  silently mixing DD/MM and MM/DD within one column, and boolean parsing that
-  can't recognize non-English "false" tokens. See issues
-  [#2](https://github.com/JoinSheets/JoinSheets/issues/2),
-  [#9](https://github.com/JoinSheets/JoinSheets/issues/9),
-  [#10](https://github.com/JoinSheets/JoinSheets/issues/10),
-  [#11](https://github.com/JoinSheets/JoinSheets/issues/11),
-  [#16](https://github.com/JoinSheets/JoinSheets/issues/16).
 - **Typing features**: per-type display-format settings (date/number/boolean),
   with comma as the new default decimal separator, and a configurable
-  thousands/grouping separator (default: a space). Depends on the typing
-  bugfix release above settling whether the decimal separator is a parsing or
-  a display concern. See issues
+  thousands/grouping separator (default: a space). The parsing/display split
+  this depends on (`decimal_in`/`decimal_out`) shipped in 0.5.0b1. See issues
   [#3](https://github.com/JoinSheets/JoinSheets/issues/3),
   [#4](https://github.com/JoinSheets/JoinSheets/issues/4).
+
+## [0.5.0b1] - 2026-12-15
+
+### Fixed
+
+Known bugs in `entities.js`'s number/date/boolean parsing, all from the
+"Typing bugfix" milestone -- see issues
+[#2](https://github.com/JoinSheets/JoinSheets/issues/2),
+[#9](https://github.com/JoinSheets/JoinSheets/issues/9),
+[#10](https://github.com/JoinSheets/JoinSheets/issues/10),
+[#11](https://github.com/JoinSheets/JoinSheets/issues/11),
+[#16](https://github.com/JoinSheets/JoinSheets/issues/16).
+
+- `parseNum` no longer fabricates numbers out of arbitrary text -- values like
+  `"ID-5"` or `"SKU 1,234"` are rejected instead of being stripped down to
+  whatever digits survive and silently feeding into sums/averages or
+  overwriting the original text on export.
+- Fixed two sign-loss bugs in `parseNum`: accounting-style negatives like
+  `"(1234.56)"`, and non-ASCII minus-sign look-alikes (`U+2212`, `U+2013`,
+  `U+FF0D`) that Excel or pasted text can produce -- both used to be stripped
+  like noise.
+- `_excelSerialToMs` no longer loses a day for any date serial before
+  1900-03-01 (Excel's calendar wrongly treats 1900 as a leap year).
+- Auto date detection for slash-separated D/M/YYYY dates now decides the
+  day/month order once per column, instead of guessing per value -- it could
+  previously mix DD/MM and MM/DD within a single column.
+- Boolean parsing now supports a configurable `parse.false` token list
+  (mirroring the existing `parse.true`), with the entity editor UI updated to
+  match; token lists split only on commas, so multi-word tokens like
+  `"in stock"` work; a token present in both lists is now unresolvable
+  instead of silently resolving to `true`.
+
+### Added
+
+- Number parsing's `decimal` option is split into `decimal_in` (reading raw
+  text, same behavior as before) and `decimal_out` (displaying an already
+  parsed number) -- mirroring the existing `date_in`/`date_out` split.
+  Forcing the old combined option away from `"auto"` just to get a comma in
+  the display used to silently corrupt parsing when the data's real
+  separator didn't match.
 
 ## [0.4.0b1] - 2026-12-01
 

@@ -31,6 +31,7 @@
   var ENTITY_KINDS = Entities.ENTITY_KINDS, ENTITY_TYPES = Entities.ENTITY_TYPES,
       entityOutNames = Entities.entityOutNames, lettersForInputs = Entities.lettersForInputs,
       presetColumns = Entities.presetColumns;
+  var entityBoolOverlap = Entities.entityBoolOverlap;
   var conditionsBlock = ViewCommon.conditionsBlock, fieldSelect = ViewCommon.fieldSelect,
       moveRemoveButtons = ViewCommon.moveRemoveButtons;
   var t = I18N.t;
@@ -162,16 +163,30 @@
           el('p', { class: 'muted', style: 'margin:.2rem 0 0' }, t('entities.dateFormatHint'))
         );
       } else if (e.type === 'bool') {
-        typeExtra = el('div', { class: 'entity-format' },
-          el('label', { class: 'field small' }, t('entities.trueTokensLabel'),
-            el('input', { type: 'text', value: pp['true'] || 'true,1,yes,y,+',
-              onchange: function (ev) { up({ parse: { 'true': ev.target.value } }); } })));
+        var boolOverlap = entityBoolOverlap(pp['true'], pp['false']);
+        typeExtra = el('div', {},
+          el('div', { class: 'entity-format' },
+            el('label', { class: 'field small' }, t('entities.trueTokensLabel'),
+              el('input', { type: 'text', value: pp['true'] || 'true,1,yes,y,+',
+                onchange: function (ev) { up({ parse: { 'true': ev.target.value } }); } })),
+            el('label', { class: 'field small' }, t('entities.falseTokensLabel'),
+              el('input', { type: 'text', value: pp['false'] || 'false,0,no,n,-',
+                onchange: function (ev) { up({ parse: { 'false': ev.target.value } }); } }))),
+          el('p', { class: 'muted', style: 'margin:.2rem 0 0' }, t('entities.boolTokensHint')),
+          boolOverlap.length ? el('p', { class: 'error', style: 'margin:.2rem 0 0' },
+            t('entities.boolTokenOverlapWarning', { tokens: boolOverlap.join(', ') })) : null
+        );
       } else if (e.type === 'number') {
         typeExtra = el('div', { class: 'entity-format' },
-          el('label', { class: 'field small' }, t('entities.decimalSeparatorLabel'),
-            el('select', { onchange: function (ev) { up({ parse: { decimal: ev.target.value } }); } },
+          el('label', { class: 'field small' }, t('entities.decimalInputLabel'),
+            el('select', { onchange: function (ev) { up({ parse: { decimal_in: ev.target.value } }); } },
               [['auto', 'numberDecimal.auto'], ['.', 'numberDecimal.period'], [',', 'numberDecimal.comma']].map(function (o) {
-                return el('option', { value: o[0], selected: o[0] === (pp.decimal || 'auto') }, t(o[1]));
+                return el('option', { value: o[0], selected: o[0] === (pp.decimal_in || 'auto') }, t(o[1]));
+              }))),
+          el('label', { class: 'field small' }, t('entities.decimalOutputLabel'),
+            el('select', { onchange: function (ev) { up({ parse: { decimal_out: ev.target.value } }); } },
+              [['.', 'numberDecimal.period'], [',', 'numberDecimal.comma']].map(function (o) {
+                return el('option', { value: o[0], selected: o[0] === (pp.decimal_out || '.') }, t(o[1]));
               }))));
       }
 

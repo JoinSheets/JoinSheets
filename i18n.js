@@ -195,9 +195,16 @@
       'entities.dateOutputFormatLabel': 'output format',
       'entities.dateFormatHint': '"auto" understands ISO, DD.MM.YYYY, unix time, and '
         + 'an Excel serial date (5-7 digits); "excel" means only a serial date; '
-        + 'otherwise tokens YYYY MM DD HH mm ss with any separators',
+        + 'otherwise tokens YYYY MM DD HH mm ss with any separators. For D/M/YYYY dates, '
+        + '"auto" resolves day/month order once for the whole column when any value makes '
+        + 'it unambiguous (e.g. a day over 12); set an explicit format if the column has no '
+        + 'such value',
       'entities.trueTokensLabel': 'true tokens (comma-separated)',
-      'entities.decimalSeparatorLabel': 'decimal separator',
+      'entities.falseTokensLabel': 'false tokens (comma-separated)',
+      'entities.boolTokensHint': 'a token may contain spaces ("in stock") -- only commas separate tokens',
+      'entities.boolTokenOverlapWarning': 'listed as both true and false, so unresolvable: {tokens}',
+      'entities.decimalInputLabel': 'input separator',
+      'entities.decimalOutputLabel': 'output separator',
       'entities.columnNamePlaceholder': 'column name',
       'entities.addSourceFieldTitle': 'add "{column}" as-is',
       'entities.conditionsTitle': 'Conditions on fields',
@@ -424,9 +431,18 @@
       'entities.dateOutputFormatLabel': 'формат на выходе',
       'entities.dateFormatHint': '"auto" понимает ISO, DD.MM.YYYY, unix time и '
         + 'числовую дату Excel (5-7 цифр); "excel" -- только числовую дату Excel; '
-        + 'иначе -- токены YYYY MM DD HH mm ss с любыми разделителями',
+        + 'иначе -- токены YYYY MM DD HH mm ss с любыми разделителями. Для дат вида '
+        + 'Д/М/ГГГГ режим "auto" определяет порядок день/месяц один раз для всей колонки, '
+        + 'если хотя бы одно значение это однозначно показывает (например, день больше 12); '
+        + 'если такого значения в колонке нет -- укажите формат явно',
       'entities.trueTokensLabel': 'токены "истина" (через запятую)',
-      'entities.decimalSeparatorLabel': 'десятичный разделитель',
+      'entities.falseTokensLabel': 'токены "ложь" (через запятую)',
+      'entities.boolTokensHint': 'токен может содержать пробелы («в наличии») -- '
+        + 'разделяет токены только запятая',
+      'entities.boolTokenOverlapWarning': 'указаны и как истина, и как ложь, поэтому '
+        + 'неразрешимы: {tokens}',
+      'entities.decimalInputLabel': 'разделитель на входе',
+      'entities.decimalOutputLabel': 'разделитель на выходе',
       'entities.columnNamePlaceholder': 'имя столбца',
       'entities.addSourceFieldTitle': 'добавить «{column}» как есть',
       'entities.conditionsTitle': 'Условия по полям',
