@@ -6,7 +6,19 @@ All notable changes to JoinSheets are documented here. Dates are release dates (
 
 ## Planned next
 
-Nothing queued yet -- check back after this release.
+The "Export improvements" milestone -- export/import capability work:
+
+- **Single-click Export**: replace the Export panel with one button that
+  exports immediately; export settings move into the Settings panel. See
+  issue [#18](https://github.com/JoinSheets/JoinSheets/issues/18).
+- **More export options**: additional parameters (CSV delimiter, line
+  endings, header row) and support for more formats beyond xls/csv --
+  exact scope still open. See issue
+  [#19](https://github.com/JoinSheets/JoinSheets/issues/19).
+- **Library-based Excel export**: use the optional SheetJS library (the
+  same one `JoinSheetsImport` already vendors) for Excel export when it's
+  available, falling back to the current hand-rolled generator otherwise.
+  See issue [#20](https://github.com/JoinSheets/JoinSheets/issues/20).
 
 ## [0.6.0b1] - 2027-01-01
 
