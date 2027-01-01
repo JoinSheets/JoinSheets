@@ -224,6 +224,32 @@
       var saved = prefs.get('lang');
       return typeof saved === 'string' && saved ? saved : 'en';
     })(),
+
+    // Global display-format defaults (Settings panel) -- same prefs-backed shape as
+    // theme/lang above. Used only at build time (main.js::buildDataset passes them as
+    // entities.js::parseTypes/aggregateGroup's "defaults"), as the fallback a field's
+    // own entity.parse.* setting wins over when it's set, and view-table.js's group
+    // summary rows -- never applied retroactively to an already-open table, same as
+    // every per-field parse.* setting today.
+    numberDecimal: (function () {
+      var saved = prefs.get('numberDecimal');
+      return typeof saved === 'string' && saved ? saved : ',';
+    })(),
+    numberGrouping: (function () {
+      var saved = prefs.get('numberGrouping');
+      return typeof saved === 'string' && saved ? saved : ' ';
+    })(),
+    dateOut: (function () {
+      var saved = prefs.get('dateOut');
+      return typeof saved === 'string' && saved ? saved : 'YYYY-MM-DD';
+    })(),
+    // An id into entities.js::BOOL_DISPLAY, not the pair itself -- same reason
+    // theme/lang store an id into their own registries, not the resolved value.
+    boolDisplay: (function () {
+      var saved = prefs.get('boolDisplay');
+      return typeof saved === 'string' && saved ? saved : 'true_false';
+    })(),
+
     settingsOpen: false      // the settings panel (gear icon, top right) is expanded
   };
 
@@ -693,6 +719,18 @@
 
       case 'settings/setLang':
         return Object.assign({}, state, { lang: a.lang });
+
+      case 'settings/setNumberDecimal':
+        return Object.assign({}, state, { numberDecimal: a.numberDecimal });
+
+      case 'settings/setNumberGrouping':
+        return Object.assign({}, state, { numberGrouping: a.numberGrouping });
+
+      case 'settings/setDateOut':
+        return Object.assign({}, state, { dateOut: a.dateOut });
+
+      case 'settings/setBoolDisplay':
+        return Object.assign({}, state, { boolDisplay: a.boolDisplay });
 
       default:
         break;

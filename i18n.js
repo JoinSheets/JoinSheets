@@ -96,6 +96,13 @@
 
       'settings.theme.title': 'Theme',
       'settings.language.title': 'Language',
+      'settings.numberFormat.title': 'Number format',
+      'settings.numberFormat.decimalLabel': 'decimal separator',
+      'settings.numberFormat.groupingLabel': 'thousands separator',
+      'settings.numberFormat.groupingNone': 'none',
+      'settings.dateFormat.title': 'Date format',
+      'settings.dateFormat.label': 'default output format',
+      'settings.boolFormat.title': 'Boolean display',
       'settings.about.title': 'About',
       'settings.about.link': 'Documentation & site',
       'settings.apply': 'Apply',
@@ -233,6 +240,7 @@
       'numberDecimal.auto': 'auto',
       'numberDecimal.period': 'period',
       'numberDecimal.comma': 'comma',
+      'numberDecimal.default': 'default',
 
       'agg.SUM': 'sum',
       'agg.AVG': 'average',
@@ -332,6 +340,13 @@
 
       'settings.theme.title': 'Тема',
       'settings.language.title': 'Язык',
+      'settings.numberFormat.title': 'Формат чисел',
+      'settings.numberFormat.decimalLabel': 'десятичный разделитель',
+      'settings.numberFormat.groupingLabel': 'разделитель разрядов',
+      'settings.numberFormat.groupingNone': 'нет',
+      'settings.dateFormat.title': 'Формат даты',
+      'settings.dateFormat.label': 'формат вывода по умолчанию',
+      'settings.boolFormat.title': 'Отображение булевых значений',
       'settings.about.title': 'О приложении',
       'settings.about.link': 'Документация и сайт',
       'settings.apply': 'Применить',
@@ -471,6 +486,7 @@
       'numberDecimal.auto': 'авто',
       'numberDecimal.period': 'точка',
       'numberDecimal.comma': 'запятая',
+      'numberDecimal.default': 'по умолчанию',
 
       'agg.SUM': 'сумма',
       'agg.AVG': 'среднее',
