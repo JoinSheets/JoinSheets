@@ -76,6 +76,75 @@ test('typeCell: decimal_out unset -- display unchanged (default stays ".")', () 
   assert.equal(App.typeCell('123.45', entity).display, '123.45');
 });
 
+// --- #3/#4: global display-format defaults (Settings panel) ---------------------------
+
+test('typeCell: number -- global decimal_out default applies when the field has none', () => {
+  const entity = { type: 'number', parse: {} };
+  const tc = App.typeCell('123.45', entity, undefined, { decimal_out: ',' });
+  assert.equal(tc.display, '123,45');
+});
+
+test('typeCell: number -- a field\'s own decimal_out still wins over the global default', () => {
+  const entity = { type: 'number', parse: { decimal_out: '.' } };
+  const tc = App.typeCell('123.45', entity, undefined, { decimal_out: ',' });
+  assert.equal(tc.display, '123.45');
+});
+
+test('typeCell: number -- grouping separator is inserted only in the integer part', () => {
+  const entity = { type: 'number', parse: {} };
+  const tc = App.typeCell('1234567.89', entity, undefined, { decimal_out: ',', number_grouping: ' ' });
+  assert.equal(tc.display, '1 234 567,89');
+});
+
+test('typeCell: number -- grouping applies to negative numbers too, sign stays in front', () => {
+  const entity = { type: 'number', parse: {} };
+  const tc = App.typeCell('-1234567', entity, undefined, { number_grouping: ' ' });
+  assert.equal(tc.display, '-1 234 567');
+});
+
+test('typeCell: number -- grouping separator equal to the decimal separator is skipped (ambiguous)', () => {
+  const entity = { type: 'number', parse: {} };
+  const tc = App.typeCell('1234567.89', entity, undefined, { decimal_out: ',', number_grouping: ',' });
+  assert.equal(tc.display, '1234567,89');
+});
+
+test('typeCell: number -- "." for grouping and "," for the decimal point both work together (European style)', () => {
+  const entity = { type: 'number', parse: {} };
+  const tc = App.typeCell('1234567.89', entity, undefined, { decimal_out: ',', number_grouping: '.' });
+  assert.equal(tc.display, '1.234.567,89');
+});
+
+test('typeCell: date -- global date_out default applies when the field has none', () => {
+  const entity = { type: 'date', parse: {} };
+  const tc = App.typeCell('2024-01-10', entity, undefined, { date_out: 'DD.MM.YYYY' });
+  assert.equal(tc.display, '10.01.2024');
+});
+
+test('typeCell: date -- a field\'s own date_out still wins over the global default', () => {
+  const entity = { type: 'date', parse: { date_out: 'YYYY-MM-DD' } };
+  const tc = App.typeCell('2024-01-10', entity, undefined, { date_out: 'DD.MM.YYYY' });
+  assert.equal(tc.display, '2024-01-10');
+});
+
+test('typeCell: bool -- display pair follows the global bool_display default', () => {
+  const entity = { type: 'bool', parse: {} };
+  assert.equal(App.typeCell('true', entity, undefined, { bool_display: 'yes_no' }).display, 'yes');
+  assert.equal(App.typeCell('false', entity, undefined, { bool_display: 'yes_no' }).display, 'no');
+  assert.equal(App.typeCell('true', entity, undefined, { bool_display: 'one_zero' }).display, '1');
+  assert.equal(App.typeCell('false', entity, undefined, { bool_display: 'one_zero' }).display, '0');
+});
+
+test('typeCell: bool -- no defaults at all falls back to the literal "true"/"false" (unchanged behavior)', () => {
+  const entity = { type: 'bool', parse: {} };
+  assert.equal(App.typeCell('true', entity).display, 'true');
+  assert.equal(App.typeCell('false', entity).display, 'false');
+});
+
+test('boolDisplayPair: an unrecognized id falls back to true_false', () => {
+  assert.deepEqual(App.boolDisplayPair('nonsense'), { t: 'true', f: 'false' });
+  assert.deepEqual(App.boolDisplayPair(undefined), { t: 'true', f: 'false' });
+});
+
 // --- #9: parseNum rejects non-numeric text instead of fabricating a number -------------
 
 test('parseNum: rejects text with an embedded digit instead of fabricating a number', () => {
@@ -369,6 +438,21 @@ test('aggregateGroup: date -- honors entity.parse.date_out', () => {
   const ms = App.parseDate('2024-01-10').ms;
   const e = { name: 'x', type: 'date', parse: { date_out: 'DD.MM.YYYY' } };
   assert.equal(App.aggregateGroup(krows([ms]), 'x', e, 'MIN'), '10.01.2024');
+});
+
+test('aggregateGroup: date -- falls back to the global date_out default when the field has none', () => {
+  const ms = App.parseDate('2024-01-10').ms;
+  const e = { name: 'x', type: 'date', parse: {} };
+  assert.equal(App.aggregateGroup(krows([ms]), 'x', e, 'MIN', { date_out: 'DD.MM.YYYY' }), '10.01.2024');
+});
+
+test('aggregateGroup: number -- global decimal_out/number_grouping defaults apply to SUM', () => {
+  const rows = krows([1234000, 567.5]);
+  const e = { name: 'x', type: 'number' };
+  assert.equal(
+    App.aggregateGroup(rows, 'x', e, 'SUM', { decimal_out: ',', number_grouping: ' ' }),
+    '1 234 567,5'
+  );
 });
 
 test('aggregateGroup: boolean -- SUM counts true as 1, with no new function (via __k=0/1)', () => {

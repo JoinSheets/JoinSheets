@@ -112,7 +112,16 @@
         ? state.preset.view.entities
         : implicitEntities(sliced.columns, columnTypes);
       var re = resolveEntities(sliced, ents);
-      var typed = parseTypes(re, ents, re.columns);
+      // The Settings panel's global display-format defaults -- a field's own
+      // entity.parse.* setting still wins when it's explicitly set (see
+      // entities.js::typeCell); this is just the next fallback level down, same as
+      // every per-field parse.* setting, baked into `display` at build time, not
+      // applied reactively to an already-open table.
+      var defaults = {
+        decimal_out: state.numberDecimal, number_grouping: state.numberGrouping,
+        date_out: state.dateOut, bool_display: state.boolDisplay
+      };
+      var typed = parseTypes(re, ents, re.columns, defaults);
       // second pass: Fields' conditions -- by field name, after computation (see
       // view-entities.js); fields hidden from the table are still visible here
       var dataset = applyConditions(typed, state.preset.view.entityConditions || []);
@@ -126,6 +135,12 @@
       // directly: that can be changed on Data and you can return to Table without
       // rebuilding
       dataset.as_of = state.preset.query.as_of;
+      // Carried along so view-table.js's group summary rows (aggregateGroup, computed
+      // fresh on every render from row.__k, unlike the cell `display` strings above
+      // which are already baked) use the SAME display defaults this build used --
+      // not whatever the Settings panel currently says, which could have changed
+      // since this build without a rebuild happening.
+      dataset.displayDefaults = defaults;
       store.dispatch({ type: 'build/success', dataset: dataset });
       store.dispatch({ type: 'route/set', route: 'table' });
     });
@@ -176,6 +191,10 @@
   var lastSettingsOpen = null;
   var lastTheme = null;
   var lastLang = null;
+  var lastNumberDecimal = null;
+  var lastNumberGrouping = null;
+  var lastDateOut = null;
+  var lastBoolDisplay = null;
 
   // one info line at the bottom of the window: the data source + (on Table, once the
   // dataset is built) preset/slice/rows-after-filters/columns
@@ -230,6 +249,27 @@
     if (state.lang !== lastLang) {
       prefs.set('lang', state.lang);
       lastLang = state.lang;
+    }
+
+    // The global display-format defaults (Settings panel) -- persisted and cross-tab
+    // synced the same way as theme/lang above, but with no DOM side effect to apply:
+    // unlike theme/lang, they only take effect on the next "Apply and open table"
+    // (see main.js::buildDataset), not on this render pass.
+    if (state.numberDecimal !== lastNumberDecimal) {
+      prefs.set('numberDecimal', state.numberDecimal);
+      lastNumberDecimal = state.numberDecimal;
+    }
+    if (state.numberGrouping !== lastNumberGrouping) {
+      prefs.set('numberGrouping', state.numberGrouping);
+      lastNumberGrouping = state.numberGrouping;
+    }
+    if (state.dateOut !== lastDateOut) {
+      prefs.set('dateOut', state.dateOut);
+      lastDateOut = state.dateOut;
+    }
+    if (state.boolDisplay !== lastBoolDisplay) {
+      prefs.set('boolDisplay', state.boolDisplay);
+      lastBoolDisplay = state.boolDisplay;
     }
 
     clear(footerNode).appendChild(viewFooter(footerText(state), !state.dataDir));
@@ -339,6 +379,26 @@
       try {
         var lang = JSON.parse(e.newValue);
         if (typeof lang === 'string') store.dispatch({ type: 'settings/setLang', lang: lang });
+      } catch (err) { /* ignore a malformed value */ }
+    } else if (e.key === 'joinsheets:numberDecimal') {
+      try {
+        var numberDecimal = JSON.parse(e.newValue);
+        if (typeof numberDecimal === 'string') store.dispatch({ type: 'settings/setNumberDecimal', numberDecimal: numberDecimal });
+      } catch (err) { /* ignore a malformed value */ }
+    } else if (e.key === 'joinsheets:numberGrouping') {
+      try {
+        var numberGrouping = JSON.parse(e.newValue);
+        if (typeof numberGrouping === 'string') store.dispatch({ type: 'settings/setNumberGrouping', numberGrouping: numberGrouping });
+      } catch (err) { /* ignore a malformed value */ }
+    } else if (e.key === 'joinsheets:dateOut') {
+      try {
+        var dateOut = JSON.parse(e.newValue);
+        if (typeof dateOut === 'string') store.dispatch({ type: 'settings/setDateOut', dateOut: dateOut });
+      } catch (err) { /* ignore a malformed value */ }
+    } else if (e.key === 'joinsheets:boolDisplay') {
+      try {
+        var boolDisplay = JSON.parse(e.newValue);
+        if (typeof boolDisplay === 'string') store.dispatch({ type: 'settings/setBoolDisplay', boolDisplay: boolDisplay });
       } catch (err) { /* ignore a malformed value */ }
     }
   });

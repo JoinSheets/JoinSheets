@@ -620,7 +620,7 @@
         }
         var a = aggByColumn[c];
         if (!a) return el('td', {}, '');
-        var val = aggregateGroup(groupRows, c, entMap[c], a.fn);
+        var val = aggregateGroup(groupRows, c, entMap[c], a.fn, state.dataset.displayDefaults);
         return el('td', { class: 'agg-cell', title: t('agg.' + a.fn) }, val == null ? '' : val);
       }));
     };

@@ -488,3 +488,23 @@ test('reducer: settings/setLang changes lang', () => {
   const s = App.reducer(App.initialState, { type: 'settings/setLang', lang: 'ru' });
   assert.equal(s.lang, 'ru');
 });
+
+test('reducer: settings/setNumberDecimal changes numberDecimal', () => {
+  const s = App.reducer(App.initialState, { type: 'settings/setNumberDecimal', numberDecimal: '.' });
+  assert.equal(s.numberDecimal, '.');
+});
+
+test('reducer: settings/setNumberGrouping changes numberGrouping', () => {
+  const s = App.reducer(App.initialState, { type: 'settings/setNumberGrouping', numberGrouping: 'none' });
+  assert.equal(s.numberGrouping, 'none');
+});
+
+test('reducer: settings/setDateOut changes dateOut', () => {
+  const s = App.reducer(App.initialState, { type: 'settings/setDateOut', dateOut: 'DD.MM.YYYY' });
+  assert.equal(s.dateOut, 'DD.MM.YYYY');
+});
+
+test('reducer: settings/setBoolDisplay changes boolDisplay', () => {
+  const s = App.reducer(App.initialState, { type: 'settings/setBoolDisplay', boolDisplay: 'yes_no' });
+  assert.equal(s.boolDisplay, 'yes_no');
+});
