@@ -6,12 +6,30 @@ All notable changes to JoinSheets are documented here. Dates are release dates (
 
 ## Planned next
 
-- **Typing features**: per-type display-format settings (date/number/boolean),
-  with comma as the new default decimal separator, and a configurable
-  thousands/grouping separator (default: a space). The parsing/display split
-  this depends on (`decimal_in`/`decimal_out`) shipped in 0.5.0b1. See issues
-  [#3](https://github.com/JoinSheets/JoinSheets/issues/3),
-  [#4](https://github.com/JoinSheets/JoinSheets/issues/4).
+Nothing queued yet -- check back after this release.
+
+## [0.6.0b1] - 2027-01-01
+
+### Added
+
+Per-type display format settings, from the "Typing features" milestone -- see
+issues [#3](https://github.com/JoinSheets/JoinSheets/issues/3),
+[#4](https://github.com/JoinSheets/JoinSheets/issues/4).
+
+- A new Settings-panel section: global defaults for number display (decimal
+  separator -- comma by default, replacing the previous unconfigurable "."
+  -- and a thousands/grouping separator, a space by default), date output
+  format, and the boolean display pair (`true`/`false`, `yes`/`no`, or
+  `1`/`0`).
+- A field's own display-format setting (`decimal_out`, `date_out`) still
+  wins when it's explicitly set; the new global default is just the next
+  fallback level down, the same three-level chain (per-field -> global
+  default -> hardcoded literal) that already existed for `decimal_out`. The
+  per-field decimal-separator dropdown on the Fields screen gained a
+  "default" option to make that explicit.
+- Like every per-field display setting, these are baked into the table at
+  build time -- changing a global default takes effect on the next "Apply
+  and open table", not retroactively on an already-open one.
 
 ## [0.5.0b1] - 2026-12-15
 
