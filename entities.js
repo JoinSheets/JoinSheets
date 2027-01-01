@@ -186,6 +186,24 @@
   var DEFAULT_TRUE_TOKENS = 'true,1,yes,y,+';
   var DEFAULT_FALSE_TOKENS = 'false,0,no,n,-';
 
+  // The displayed pair for a typed boolean cell -- global-only (Settings panel), no
+  // per-field override, separate from the true/false TOKEN lists above (those control
+  // which input strings PARSE as true/false; this controls what a parsed value shows
+  // as). Deliberately literal, not translated: entities.js is a "pure" module with no
+  // knowledge of the current locale (see i18n.js's architecture note), same as today's
+  // hardcoded 'true'/'false'. The label (2nd element) doubles as the Settings panel's
+  // radio-button text -- also literal, on purpose (it just names itself).
+  var BOOL_DISPLAY = [
+    ['true_false', 'true / false'],
+    ['yes_no', 'yes / no'],
+    ['one_zero', '1 / 0']
+  ];
+  var _BOOL_DISPLAY_PAIRS = { true_false: ['true', 'false'], yes_no: ['yes', 'no'], one_zero: ['1', '0'] };
+  var boolDisplayPair = function (id) {
+    var p = _BOOL_DISPLAY_PAIRS[id] || _BOOL_DISPLAY_PAIRS.true_false;
+    return { t: p[0], f: p[1] };
+  };
+
   // Comma-separated only (never whitespace) -- a token may itself contain spaces ("in
   // stock"), so splitting on whitespace too would silently break multi-word tokens (#11).
   var _splitTokens = function (s, dflt) {
@@ -213,35 +231,59 @@
     return { ok: false, value: null };
   };
 
-  // decimalOut -- opts.decimal_out ('.' or ','), the character to show as the decimal point.
-  // Purely a display choice over an already-parsed number; defaults to '.' (unchanged
-  // behavior when unset).
-  var _numStr = function (n, decimalOut) {
+  // decimalOut -- '.' or ',', the character to show as the decimal point; groupSep --
+  // the thousands/grouping separator (e.g. ' '), or falsy/'none' to leave digits
+  // ungrouped. Both are purely display choices over an already-parsed number; default
+  // to unchanged behavior (no grouping, '.' as the decimal point) when unset. If
+  // groupSep happens to equal decimalOut (a user picked the same character for both --
+  // e.g. ',' for each), grouping is skipped rather than producing an ambiguous string
+  // like "1,234,567" that could also be misread as "1.234567" with a ',' decimal point.
+  var _numStr = function (n, decimalOut, groupSep) {
     if (!isFinite(n)) return String(n);
     var s = (Math.abs(n) >= 1e15 || (n !== 0 && Math.abs(n) < 1e-6))
       ? String(n) : String(Number(n.toPrecision(15)));
-    return decimalOut === ',' ? s.replace('.', ',') : s;
+    var neg = s.charAt(0) === '-';
+    if (neg) s = s.slice(1);
+    var dot = s.indexOf('.');
+    var intPart = dot === -1 ? s : s.slice(0, dot);
+    var fracPart = dot === -1 ? '' : s.slice(dot + 1);
+    // Building the result from intPart/fracPart separately (never a blind string
+    // replace across the whole thing) is what keeps this correct even when groupSep
+    // and decimalOut are each other's "usual" counterpart -- e.g. '.' for grouping
+    // with ',' as the decimal point (the common European convention).
+    if (groupSep && groupSep !== 'none' && groupSep !== decimalOut) {
+      intPart = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, groupSep);
+    }
+    var dp = decimalOut === ',' ? ',' : '.';
+    return (neg ? '-' : '') + intPart + (fracPart ? dp + fracPart : '');
   };
 
   // A raw value -> {display, key, ok}; a parse miss -> ok:false, key:null, raw text.
   // slashOrder is a date-only, column-level hint -- see _slashDateOrder/parseTypes.
-  var typeCell = function (raw, entity, slashOrder) {
+  // defaults -- global display-format settings from the Settings panel (store.js's
+  // numberDecimal/numberGrouping/dateOut/boolDisplay), falling back further to a
+  // hardcoded literal when even defaults is missing (e.g. a direct test call) -- the
+  // same three-level "per-field -> global default -> literal" chain for every one of
+  // these, per-field always winning when it's explicitly set.
+  var typeCell = function (raw, entity, slashOrder, defaults) {
     var t = (entity && entity.type) || 'text';
     if (raw == null) return { display: null, key: null, ok: true };
     var p = (entity && entity.parse) || {};
+    var dflt = defaults || {};
     if (t === 'number') {
       var rn = parseNum(raw, p);
-      return rn.ok ? { display: _numStr(rn.value, p.decimal_out), key: rn.value, ok: true }
+      return rn.ok ? { display: _numStr(rn.value, p.decimal_out || dflt.decimal_out, dflt.number_grouping), key: rn.value, ok: true }
                    : { display: String(raw), key: null, ok: false };
     }
     if (t === 'date') {
       var rd = parseDate(raw, p.date_in, slashOrder);
-      return rd.ok ? { display: formatDate(rd.ms, p.date_out || 'YYYY-MM-DD'), key: rd.ms, ok: true }
+      return rd.ok ? { display: formatDate(rd.ms, p.date_out || dflt.date_out || 'YYYY-MM-DD'), key: rd.ms, ok: true }
                    : { display: String(raw), key: null, ok: false };
     }
     if (t === 'bool') {
       var rb = parseBool(raw, p['true'], p['false']);
-      return rb.ok ? { display: rb.value ? 'true' : 'false', key: rb.value ? 1 : 0, ok: true }
+      var pair = boolDisplayPair(dflt.bool_display);
+      return rb.ok ? { display: rb.value ? pair.t : pair.f, key: rb.value ? 1 : 0, ok: true }
                    : { display: String(raw), key: null, ok: false };
     }
     return { display: String(raw), key: String(raw).toLowerCase(), ok: true };
@@ -273,7 +315,7 @@
   // -- a function name from AGG_FUNCS_BY_TYPE[entity.type]. undefined if the function
   // doesn't suit the type, or there's no result (every value is empty/non-numeric) -- shown
   // as an empty cell, not 0/an error.
-  var aggregateGroup = function (rows, column, entity, fn) {
+  var aggregateGroup = function (rows, column, entity, fn, defaults) {
     var type = (entity && entity.type) || 'text';
     if (!AGG_FUNCS_BY_TYPE[type] || AGG_FUNCS_BY_TYPE[type].indexOf(fn) === -1) return undefined;
     var fnImpl = Formula.FUNCTIONS[fn];
@@ -282,11 +324,12 @@
     var result = fnImpl(args);
     if (result === undefined) return undefined;
     if (fn === 'COUNT_NONEMPTY') return String(result);
+    var dflt = defaults || {};
+    var p = entity.parse || {};
     if (type === 'date') {
-      var outFmt = (entity.parse && entity.parse.date_out) || 'YYYY-MM-DD';
-      return formatDate(Number(result), outFmt);
+      return formatDate(Number(result), p.date_out || dflt.date_out || 'YYYY-MM-DD');
     }
-    return _numStr(Number(result), entity.parse && entity.parse.decimal_out);
+    return _numStr(Number(result), p.decimal_out || dflt.decimal_out, dflt.number_grouping);
   };
 
   // Input letters in order (A, B, ..., Z, AA, ...) -- the same numbering as in the UI
@@ -371,7 +414,7 @@
   // typing: row[name] -> display; row.__k[name] -> sort key; row.__u[name] -> a miss.
   // slashOrders -- one _slashDateOrder scan per date entity left on "auto" (an explicit
   // date_in format needs no column-wide guess), done once here rather than per row/per cell.
-  var parseTypes = function (ds, entities, names) {
+  var parseTypes = function (ds, entities, names, defaults) {
     var slashOrders = entities.map(function (e, i) {
       var p = e.parse || {};
       if ((e.type || 'text') !== 'date' || (p.date_in && p.date_in !== 'auto')) return undefined;
@@ -382,7 +425,7 @@
       var out = { __k: {}, __u: {} };
       entities.forEach(function (e, i) {
         var nm = names[i];
-        var tc = typeCell(r[nm], e, slashOrders[i]);
+        var tc = typeCell(r[nm], e, slashOrders[i], defaults);
         out[nm] = tc.display;
         out.__k[nm] = tc.key;
         if (!tc.ok) out.__u[nm] = true;
@@ -516,9 +559,9 @@
 
   var api = {
     MIN_COL_W: MIN_COL_W, colWidthPx: colWidthPx,
-    ENTITY_TYPES: ENTITY_TYPES, ENTITY_KINDS: ENTITY_KINDS,
+    ENTITY_TYPES: ENTITY_TYPES, ENTITY_KINDS: ENTITY_KINDS, BOOL_DISPLAY: BOOL_DISPLAY,
     parseNum: parseNum, parseDate: parseDate, formatDate: formatDate, parseBool: parseBool,
-    entityBoolOverlap: entityBoolOverlap,
+    entityBoolOverlap: entityBoolOverlap, boolDisplayPair: boolDisplayPair,
     typeCell: typeCell, resolveCell: resolveCell, implicitEntities: implicitEntities,
     entityOutNames: entityOutNames, resolveEntities: resolveEntities, parseTypes: parseTypes,
     presetColumns: presetColumns, entityColumns: entityColumns, mergeEntity: mergeEntity,

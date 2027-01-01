@@ -158,7 +158,12 @@
                 placeholder: t('entities.dateInputFormatPlaceholder'),
                 onchange: function (ev) { up({ parse: { date_in: ev.target.value } }); } })),
             el('label', { class: 'field small' }, t('entities.dateOutputFormatLabel'),
-              el('input', { type: 'text', value: pp.date_out || 'YYYY-MM-DD',
+              // Empty (not forced to 'YYYY-MM-DD') when unset, so the field visibly
+              // distinguishes "not set, using the Settings panel's global default" from
+              // "explicitly set to YYYY-MM-DD" -- the placeholder shows what that
+              // current global default actually is.
+              el('input', { type: 'text', value: pp.date_out || '',
+                placeholder: state.dateOut || 'YYYY-MM-DD',
                 onchange: function (ev) { up({ parse: { date_out: ev.target.value } }); } }))),
           el('p', { class: 'muted', style: 'margin:.2rem 0 0' }, t('entities.dateFormatHint'))
         );
@@ -185,8 +190,11 @@
               }))),
           el('label', { class: 'field small' }, t('entities.decimalOutputLabel'),
             el('select', { onchange: function (ev) { up({ parse: { decimal_out: ev.target.value } }); } },
-              [['.', 'numberDecimal.period'], [',', 'numberDecimal.comma']].map(function (o) {
-                return el('option', { value: o[0], selected: o[0] === (pp.decimal_out || '.') }, t(o[1]));
+              // '' ("default") inherits the Settings panel's global decimal separator --
+              // entities.js::typeCell's `p.decimal_out || defaults.decimal_out` already
+              // falls through on an empty string, no extra handling needed here.
+              [['', 'numberDecimal.default'], ['.', 'numberDecimal.period'], [',', 'numberDecimal.comma']].map(function (o) {
+                return el('option', { value: o[0], selected: o[0] === (pp.decimal_out || '') }, t(o[1]));
               }))));
       }
 

@@ -375,6 +375,11 @@
 
     var THEMES = (window.DS_APP && window.DS_APP.THEMES) || [];
     var LOCALES = (window.DS_APP && window.DS_APP.LOCALES) || [];
+    // Lazy reference, same reason as THEMES/LOCALES above -- not a factory dependency
+    // of this file, entities.js has simply already loaded by the time any render()
+    // actually runs.
+    var BOOL_DISPLAY = (window.DS_APP && window.DS_APP.BOOL_DISPLAY) || [];
+    var GROUPING_OPTIONS = [['none', 'settings.numberFormat.groupingNone'], [' ', null], [',', null], ['.', null], ["'", null]];
     node.appendChild(el('div', { class: 'advfilter-panel' },
       el('h2', {}, t('settings.theme.title')),
       el('div', { class: 'row' },
@@ -401,6 +406,44 @@
               onchange: function () { d({ type: 'settings/setLang', lang: loc.id }); }
             }),
             loc.name
+          );
+        })
+      ),
+      // The global display-format defaults below only affect the NEXT "Apply and
+      // open table" -- same as every per-field parse.* setting on the Fields screen,
+      // not applied retroactively to an already-open table (see main.js::buildDataset).
+      el('h2', {}, t('settings.numberFormat.title')),
+      el('div', { class: 'row' },
+        el('label', { class: 'field small' }, t('settings.numberFormat.decimalLabel'),
+          el('select', { onchange: function (ev) { d({ type: 'settings/setNumberDecimal', numberDecimal: ev.target.value }); } },
+            [['.', 'numberDecimal.period'], [',', 'numberDecimal.comma']].map(function (o) {
+              return el('option', { value: o[0], selected: o[0] === state.numberDecimal }, t(o[1]));
+            }))),
+        el('label', { class: 'field small' }, t('settings.numberFormat.groupingLabel'),
+          el('select', { onchange: function (ev) { d({ type: 'settings/setNumberGrouping', numberGrouping: ev.target.value }); } },
+            GROUPING_OPTIONS.map(function (o) {
+              return el('option', { value: o[0], selected: o[0] === state.numberGrouping }, o[1] ? t(o[1]) : o[0]);
+            })))
+      ),
+      el('h2', {}, t('settings.dateFormat.title')),
+      el('div', { class: 'row' },
+        el('label', { class: 'field small' }, t('settings.dateFormat.label'),
+          el('input', {
+            type: 'text', value: state.dateOut,
+            onchange: function (ev) { d({ type: 'settings/setDateOut', dateOut: ev.target.value }); }
+          }))
+      ),
+      el('h2', {}, t('settings.boolFormat.title')),
+      el('div', { class: 'row' },
+        // Literal pair as the label (not t()) -- it just names itself, see
+        // entities.js::BOOL_DISPLAY.
+        BOOL_DISPLAY.map(function (o) {
+          return el('label', { class: 'chk' },
+            el('input', {
+              type: 'radio', name: 'boolDisplay', checked: state.boolDisplay === o[0],
+              onchange: function () { d({ type: 'settings/setBoolDisplay', boolDisplay: o[0] }); }
+            }),
+            o[1]
           );
         })
       ),
